@@ -39,7 +39,7 @@ documents have been aligned to match).
 
 ## Code Layout
 
-`src/` is 1714 lines total; `service.rs` (911 lines) is the biggest file.
+`src/` is 1718 lines total; `service.rs` (911 lines) is the biggest file.
 All functions now fit within the ~35-line guideline (the 22 keyboard listeners
 use the small `wire_single_action` helper).
 
@@ -121,10 +121,10 @@ plan/step_by_step_micro_task_roadmap.md # micro-task roadmap (no checkboxes; exe
   (`render_history_lines`, `render_clear_history_button`, `render_history_toggle`,
   `render_history_drawer`) and the keyboard helpers (`wire_keyboard_actions`,
   `wire_single_action`) are private to `view.rs`.
-- History is appended at the end of `state.history` (oldest first, newest last) and the drawer
-  renders that order inside a scrollable 100 px-high list; `C`/Escape (`clear_everything`) and
-  `CE` leave history alone, while the "Clear History" drawer button calls
-  `repository::clear_history` — it does not reset `next_history_id`, so IDs keep counting up.
+- History is appended at the end of `state.history` (oldest first, newest last); the drawer
+  shows entries newest first at the top inside a scrollable 100 px-high list; `C`/Escape
+  (`clear_everything`) and `CE` leave history alone, while the "Clear History" drawer button
+  calls `repository::clear_history` — it does not reset `next_history_id`, so IDs keep counting up.
 - History is capped at 20 entries (`MAX_HISTORY_ITEMS` in repository.rs); the 15-character
   display cap (`MAX_DISPLAY_LENGTH` in service.rs) is enforced on digit entry, decimal
   points, and adding a minus sign, and formatted results stay at 15 characters or fewer
@@ -132,6 +132,9 @@ plan/step_by_step_micro_task_roadmap.md # micro-task roadmap (no checkboxes; exe
   straight to scientific notation, and non-finite calculation results become
   `CalcError::NumberTooLong`); state defaults (display starts at `"0"`) are specified in
   section 3 of the plan file.
+- The keypad rows use `flex_1()` so the grid stretches to fill whatever height is left below
+  the display and history drawer; with the drawer open the buttons shrink instead of pushing
+  the grid out of the window.
 - The history drawer is toggled by the "History"/"Hide History" button rendered by
   `render_history_toggle()` in `view.rs`; Ctrl/Cmd+C copies the visible display text (including an error message) to
   the clipboard via `service::visible_display_text`. When an error is showing, the error

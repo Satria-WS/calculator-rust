@@ -185,7 +185,7 @@
 * **Target File:** `src/features/calculator/view.rs`
 * **Action:**
   1. Add a small `"History"` toggle button in the top bar that flips `self.show_history` and calls `cx.notify()`.
-  2. When `self.show_history` is true, render entries from `repository::get_recent_history(&self.state)` and a `"Clear History"` button calling `repository::clear_history(&mut self.state)`.
+  2. When `self.show_history` is true, render entries from `repository::get_recent_history(&self.state)` newest first and a `"Clear History"` button calling `repository::clear_history(&mut self.state)`.
   3. Audit all `.rs` files to verify:
      * Top-of-file `// WHAT THIS FILE DOES:` comment exists on every file.
      * Zero `gpui` imports inside `model.rs`, `service.rs`, `repository.rs`, or `error.rs`.

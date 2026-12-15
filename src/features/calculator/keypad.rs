@@ -76,6 +76,7 @@ impl CalculatorView {
         div()
             .id(SharedString::from(label))
             .flex_1()
+            .h_full()
             .items_center()
             .justify_center()
             .rounded_md()
@@ -94,13 +95,14 @@ impl CalculatorView {
     }
 
     // Builds one row of the keypad from a list of button tuples
-    // (label, background color, input).
+    // (label, background color, input). The row grows to share the leftover
+    // window height so the buttons stay big and comfortable to click.
     fn render_keypad_row(
         &self,
         buttons: Vec<(&'static str, u32, CalcInput)>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let mut row = div().flex().gap_2();
+        let mut row = div().flex().gap_2().flex_1();
         for (label, bg_color, input) in buttons {
             row = row.child(self.render_button(label, bg_color, input, cx));
         }
@@ -109,8 +111,9 @@ impl CalculatorView {
 
     // The 4 columns × 5 rows keypad, built row by row with GPUI flexbox.
     pub(super) fn render_keypad(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        // Stack the five rows into the full keypad column.
-        let mut keypad = div().flex().flex_col().gap_2();
+        // Stack the five rows into the full keypad column, filling whatever
+        // height is left below the display and history drawer.
+        let mut keypad = div().flex().flex_col().gap_2().flex_1();
         for row in KEYPAD_ROWS {
             keypad = keypad.child(self.render_keypad_row(row.to_vec(), cx));
         }

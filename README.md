@@ -11,7 +11,7 @@ without opening a window. The only dependencies are `gpui` and `gpui_platform`
 - Left-to-right chained calculations (for example `5 + 3 × 2 = 16`)
 - Mouse clicks and full keyboard input
 - Clipboard copy of the visible display text (Ctrl+C or Cmd+C)
-- In-memory history drawer capped at 20 entries; history resets when the app closes
+- In-memory history drawer capped at 20 entries, newest first; history resets when the app closes
 - Display values kept to 15 characters, with rounded fixed and scientific fallbacks
 - Clear error handling for division by zero
 

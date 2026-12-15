@@ -50,7 +50,8 @@ impl CalculatorView {
     }
 
     // The open drawer's list: one small muted line per finished calculation,
-    // newest at the bottom. Reads straight from the repository's history list.
+    // newest at the top so the latest results are visible right away without
+    // having to scroll. Reads straight from the repository's history list.
     fn render_history_lines(&self) -> impl IntoElement {
         // Start with an empty scrollable column of history lines so a full
         // list of 20 entries never pushes the keypad out of the window.
@@ -63,8 +64,8 @@ impl CalculatorView {
             .max_h(px(100.0))
             .overflow_y_scroll();
 
-        // Walk the finished calculations and turn each one into a text line.
-        for entry in repository::get_recent_history(&self.state) {
+        // Walk the finished calculations newest first and turn each into a line.
+        for entry in repository::get_recent_history(&self.state).iter().rev() {
             let line = format!("{} = {}", entry.expression, entry.result);
             history_panel = history_panel.child(
                 div()

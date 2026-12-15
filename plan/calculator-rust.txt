@@ -155,6 +155,9 @@ from UI to math engine without getting lost.
          Row 5: [ +/- ][ 0 ]  [ . ]  [ = ]
     - The history toggle and drawer are rendered by the root layout in `view.rs`
       (`render_history_toggle()` / `render_history_drawer()`), not by `render_display()`.
+      The drawer lists entries newest first in a roughly 100 px-high scrollable area.
+    - The keypad column and its rows use flex growth so the buttons fill the leftover
+      window height instead of leaving empty space or overflowing when the drawer opens.
     - On button click or action dispatch: calls `service::handle_input(&mut self.state, input)`
       and immediately calls `cx.notify()` to trigger a GPU frame redraw.
 
