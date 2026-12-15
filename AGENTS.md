@@ -54,7 +54,7 @@ LICENSE                                 # MIT license (Copyright (c) 2026 calcul
 src/main.rs                             # boots the app: register_keybindings, open_calculator_window, cx.activate(true)
 src/gpui_app/mod.rs                     # re-exports open_calculator_window + register_keybindings
 src/gpui_app/actions.rs                 # gpui::actions!(calculator, [...]) (22 actions) + KeyBinding list (0-9, ., + - * /, enter, =, backspace, delete, escape, f9, %, ctrl-c/cmd-c)
-src/gpui_app/window.rs                  # opens the 340×540 centered window, mounts CalculatorView, focuses it at launch
+src/gpui_app/window.rs                  # opens the 340×540 centered window (is_resizable: false), mounts CalculatorView, focuses it at launch
 src/common/mod.rs, theme.rs             # WINDOW_WIDTH/HEIGHT (f32) + COLOR_* (u32 hex) constants in one place
 src/common/error.rs                     # CalcError enum (DivisionByZero, NumberTooLong, InvalidNumber) + to_user_message() (+1 test; only InvalidNumber has #[allow(dead_code)])
 src/features/mod.rs                     # groups features; only "calculator" so far
@@ -106,6 +106,9 @@ plan/step_by_step_micro_task_roadmap.md # micro-task roadmap (no checkboxes; exe
 - Package name is `calculator-rust`, edition 2024, and deps are pinned to `=0.3.0`
   (`gpui_platform` with `features = ["font-kit", "wayland", "x11"]`); both plan files
   now match `Cargo.toml`.
+- `window.rs` passes `is_resizable: false` to `WindowOptions`, which on Windows removes
+  the resize border and the maximize button; the window stays at 340×540 (`WINDOW_WIDTH` /
+  `WINDOW_HEIGHT` in `common/theme.rs`) and can only be moved, minimized, or closed.
 - `gpui_platform` enables the Linux x11/wayland features, while this workspace builds and
   runs on Windows (CI is `windows-latest`); the `cmd-c` keybinding is in place for
   macOS-style shortcuts.

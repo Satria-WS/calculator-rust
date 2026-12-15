@@ -24,6 +24,9 @@ pub fn open_calculator_window(cx: &mut App) {
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(window_bounds)),
+            // Keep the calculator at its original 340 x 540 size: no resizing
+            // border and no maximize button, so the layout never stretches.
+            is_resizable: false,
             ..Default::default()
         },
         |window, cx| {

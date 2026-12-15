@@ -8,6 +8,7 @@ without opening a window. The only dependencies are `gpui` and `gpui_platform`
 ## Features
 
 - Standard arithmetic: addition, subtraction, multiplication, and division
+- Fixed 340 × 540 window, centered on launch and locked against resizing or maximizing
 - Left-to-right chained calculations (for example `5 + 3 × 2 = 16`)
 - Mouse clicks and full keyboard input
 - Clipboard copy of the visible display text (Ctrl+C or Cmd+C)
