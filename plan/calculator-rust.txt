@@ -1,0 +1,304 @@
+================================================================================
+PROJECT IMPLEMENTATION PLAN: GPUI DESKTOP CALCULATOR (PURE RUST CORE EDITION)
+================================================================================
+
+1. PROJECT METADATA & OVERVIEW
+--------------------------------------------------------------------------------
+* Project Title   : GPUI Desktop Calculator
+* Version / Date  : v1.3.0 - 2026-12-15
+* Core Purpose    : A fast, GPU-accelerated native desktop calculator built with
+                    GPUI that supports standard arithmetic, keyboard shortcuts,
+                    and in-memory calculation history with zero math libraries.
+* Architecture    : GPUI Reactive View + Feature-Based Pure Rust Layered Core
+                    (Structured across 4 main layers so new features like
+                    Scientific Mode or Unit Converter can be added easily)
+* Tech Stack      : Rust Standard Library (std) + GPUI (gpui & gpui_platform)
+* Storage         : Component-Owned In-Memory State (CalculatorState inside View)
+
+
+2. DEPENDENCIES & PROJECT INITIALIZATION
+--------------------------------------------------------------------------------
+STRICT RULE: Only `gpui` and `gpui_platform` are allowed in [dependencies].
+Do NOT add external math, parser, serialization, or state crates (`meval`,
+`serde`, `anyhow`, `uuid`, etc.). Pin exact versions so upstream API updates
+never break a junior developer's build mid-project.
+
+[Step 2.1] Create New Rust Binary Project
+  cargo new calculator-rust
+  cd calculator-rust
+
+[Step 2.2] Configure Cargo.toml (GPUI 0.3+ & Native Platform Crate)
+  Ensure Cargo.toml contains ONLY `gpui` and `gpui_platform`:
+    [package]
+    name = "calculator-rust"
+    version = "0.1.0"
+    edition = "2024"
+
+    [dependencies]
+    gpui = "=0.3.0"
+    gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
+    # Strictly no other crates - all math & state logic is 100% Pure Rust std
+
+[Step 2.3] Run & Test Commands
+  cargo run      # Launch the native GPU-accelerated calculator window
+  cargo test     # Run pure Rust unit tests for arithmetic & edge cases
+  cargo clippy   # Check code quality and beginner-friendly best practices
+
+
+3. IN-MEMORY STATE MODELS & APPLICATION SCHEMA
+--------------------------------------------------------------------------------
+Since external databases and global singletons are unnecessary, all calculator
+state and history live in plain owned Rust structs inside the root view entity.
+
+* Central Application State (src/features/calculator/model.rs):
+  - current_display: String             # Active number shown on screen (default: "0")
+  - expression_preview: String          # Small text above display (e.g. "12 + 8 =")
+  - first_number: Option<f64>           # First number saved before pressing +, -, *, /
+  - selected_operator: Option<Operator> # Active math operator (+, -, *, /)
+  - start_fresh_number: bool            # True right after an operator or '=' is pressed
+  - error_message: Option<String>       # Non-null when an error occurs (e.g. div by 0)
+  - next_history_id: u64                # Simple auto-incrementing ID (no UUID crate)
+  - history: Vec<HistoryEntry>          # Recent completed calculations in memory
+
+* Entity 1: Operator (Enum)
+  - Variants:
+    * Add      # Display symbol: "+"
+    * Subtract # Display symbol: "−"
+    * Multiply # Display symbol: "×"
+    * Divide   # Display symbol: "÷"
+
+* Entity 2: CalcInput (Enum - Unified User Intent)
+  - Variants:
+    * Digit(char)        # '0' through '9'
+    * Decimal            # '.'
+    * Op(Operator)       # +, -, *, /
+    * Equals             # '=' or Enter
+    * ClearAll           # 'C' / Escape (resets saved number, operator & display)
+    * ClearEntry         # 'CE' (resets only the current display number to "0")
+    * Backspace          # Deletes rightmost digit
+    * ToggleSign         # '+/-' (switches positive/negative sign)
+    * Percent            # '%' (converts current number to percentage)
+
+* Entity 3: HistoryEntry (Struct)
+  - Fields:
+    * id: u64
+    * expression: String # e.g., "45 × 2"
+    * result: String     # e.g., "90"
+
+
+4. DIRECTORY STRUCTURE (SCALABLE 4-LAYER FEATURE ARCHITECTURE)
+--------------------------------------------------------------------------------
+Keep all 4 main layers (`main.rs`, `gpui_app`, `common`, `features`) so the app
+scales cleanly when adding future features (e.g., `features/unit_converter/`).
+Every file has ONE clear job so junior programmers can trace a click or keystroke
+from UI to math engine without getting lost.
+
+├── src/
+│   ├── main.rs                         # 1. ENTRY POINT: gpui_platform::application(), WindowOptions
+│   │
+│   ├── gpui_app/                       # 2. GPUI WINDOW & KEYBOARD WIRING
+│   │   ├── mod.rs                      # Exports gpui_app modules
+│   │   ├── actions.rs                  # Defines GPUI actions! & KeyBinding mappings
+│   │   └── window.rs                   # Minimal working window setup & root view spawn
+│   │
+│   ├── common/                         # 3. SHARED THEME TOKENS & ERROR TYPES
+│   │   ├── mod.rs                      # Exports common modules
+│   │   ├── theme.rs                    # Color palette constants (rgb hex) & sizing
+│   │   └── error.rs                    # CalcError enum (DivisionByZero, NumberTooLong, InvalidNumber)
+│   │
+│   └── features/                       # 4. DOMAIN LAYER (Grouped by feature)
+│       ├── mod.rs                      # Registers all feature modules
+│       │
+│       └── calculator/                 # Core Calculator Feature (7-file structure)
+│           ├── mod.rs                  # Exports calculator submodules
+│           ├── model.rs                # CalculatorState, Operator, CalcInput, HistoryEntry
+│           ├── repository.rs           # Dedicated history list storage (Vec<HistoryEntry>)
+│           ├── service.rs              # Pure Rust arithmetic engine & input rules
+│           ├── view.rs                 # GPUI Render + Focusable impl, root layout & history drawer
+│           ├── display.rs              # render_display() panel (split out of view.rs)
+│           └── keypad.rs               # render_button() + render_keypad() grid
+│                                       # (Split out of view.rs once it passed ~250 lines)
+│
+└── Cargo.toml                          # Only `gpui` & `gpui_platform` dependencies
+
+
+5. FEATURE SPECIFICATIONS (ACTIONS, EVENTS & LAYER RESPONSIBILITIES)
+--------------------------------------------------------------------------------
+[Feature 1: Standard Arithmetic & Keypad Interaction]
+  * User Triggers (Mouse Clicks & GPUI Keyboard Actions):
+    - Click / Keys '0'..'9'             -> CalcInput::Digit(c)
+    - Click / Key '.'                   -> CalcInput::Decimal
+    - Click / Keys '+', '-', '*', '/'   -> CalcInput::Op(Operator)
+    - Click / Keys '=', 'Enter'         -> CalcInput::Equals
+    - Click / Key 'Backspace'           -> CalcInput::Backspace
+    - Click / Key 'Escape' ('C')        -> CalcInput::ClearAll
+    - Click 'CE'                        -> CalcInput::ClearEntry
+    - Click '+/-'                       -> CalcInput::ToggleSign
+    - Click '%'                         -> CalcInput::Percent
+    - Shortcut 'Ctrl+C' / 'Cmd+C'       -> Copies active display string to clipboard
+
+  * View Layer (src/features/calculator/view.rs):
+    - Owns `state: CalculatorState` and `focus_handle: FocusHandle`.
+    - Implements `impl Focusable for CalculatorView` so GPUI can route keyboard
+      shortcuts directly to the calculator window.
+    - Converts only the specific display text fields into `SharedString` before
+      building UI elements (never `.clone()` the entire `CalculatorState`).
+    - Renders a 2-part vertical flexbox layout split into small helper methods
+      (in practice `display.rs` and `keypad.rs`):
+      1. `render_display()`: shows `expression_preview` (small muted text) +
+         `current_display` (large right-aligned text) + optional history toggle.
+      2. `render_keypad(cx)`: renders a 4 columns × 5 rows grid using `render_button()`:
+         Row 1: [ C ]  [ CE ] [ % ]  [ ÷ ]
+         Row 2: [ 7 ]  [ 8 ]  [ 9 ]  [ × ]
+         Row 3: [ 4 ]  [ 5 ]  [ 6 ]  [ − ]
+         Row 4: [ 1 ]  [ 2 ]  [ 3 ]  [ + ]
+         Row 5: [ +/- ][ 0 ]  [ . ]  [ = ]
+    - On button click or action dispatch: calls `service::handle_input(&mut self.state, input)`
+      and immediately calls `cx.notify()` to trigger a GPU frame redraw.
+
+  * Service Layer (src/features/calculator/service.rs):
+    - Pure Rust math & validation functions with ZERO GPUI imports (100% testable
+      via `cargo test`).
+    - Focuses strictly on calculation rules:
+      * Prevent multiple decimal points in one number (e.g., "1.2.3" blocked).
+      * Prevent leading multiple zeros (e.g., "000" stays "0").
+      * Limit max input length to 15 characters on digit entry (`MAX_DISPLAY_LENGTH`)
+        to prevent UI text overflow (the decimal and `+/-` keys do not check it).
+      * Replace `selected_operator` if user presses two operators consecutively.
+      * Return `CalcError::DivisionByZero` when dividing by `0.0`.
+      * Format floats cleanly (strip trailing `.0`, e.g., `4.0` -> `"4"`).
+    - Delegates saving completed equations (`a op b = res`) to `repository.rs`.
+
+  * Repository Layer (src/features/calculator/repository.rs):
+    - Keeps history list management separate from math formulas so `service.rs`
+      stays focused purely on arithmetic:
+      * `add_history_entry(state, expression, result)` -> assigns `next_history_id`,
+        pushes entry to `state.history`, and caps list at last 20 items.
+      * `get_recent_history(state)` -> returns slice `&[HistoryEntry]` for UI rendering.
+      * `clear_history(state)` -> clears `Vec<HistoryEntry>`.
+
+
+6. STRICT CODING RULES & AI AGENT GUARDRAILS
+--------------------------------------------------------------------------------
+[Rule 1] Strict Separation Between GPUI & Pure Rust Math Core
+  - NEVER import `gpui::*` or `gpui_platform::*` inside `model.rs`, `service.rs`,
+    `repository.rs`, or `common/error.rs`.
+  - Keep all arithmetic and state transition logic in pure Rust so it can be
+    verified with `cargo test` without opening a GUI window.
+
+[Rule 2] Layman-Friendly Naming (Plain Everyday Words Over Jargon)
+  - Name every variable, struct field, and function using simple, everyday words
+    that a junior programmer or non-expert understands at first glance.
+  - NEVER use cryptic abbreviations (`acc`, `lhs`, `rhs`, `op_mut`, `buf`, `ctx`).
+    * BAD : `let lhs = state.acc.unwrap_or(0.0);`
+    * GOOD: `let first_number = state.first_number.unwrap_or(0.0);`
+  - `cx: &mut Context<T>` and `cx: &mut App` are accepted as GPUI's standard
+    callback parameter names (the banned abbreviation is `ctx`, not `cx`).
+  - Name functions as clear action sentences: `handle_digit_press()`,
+    `calculate_two_numbers()`, `clear_everything()`, `render_single_button()`.
+
+[Rule 3] Story-Like Comments in Everyday Language (Explain "Why", Not Jargon)
+  - At the top of EVERY `.rs` file, write a 2-3 line plain-English summary:
+    `// WHAT THIS FILE DOES: ...`
+  - Write inline comments in simple, conversational language—as if explaining the
+    code to a friend who is learning Rust for the first time.
+  - Avoid intimidating Rust compiler jargon in comments:
+    * BAD : `// Mutably borrow self across GPUI closure boundary and trigger dirty flag`
+    * GOOD: `// When clicked, send this button's input to our calculator and tell GPUI to redraw the screen`
+
+[Rule 4] Step-by-Step Linear Logic (No "Clever" One-Liners or Iterator Chains)
+  - Write code that reads from top to bottom like a simple recipe.
+  - NEVER chain 3+ functional combinators (`.and_then().map_or_else().filter().fold()`).
+  - Break math and text formatting into small, named intermediate variables so a
+    junior developer can inspect every step easily:
+    * BAD : `state.current_display = state.first_number.map(|a| format!("{}", a + b)).unwrap_or_default();`
+    * GOOD:
+      ```rust
+      let answer = first_number + second_number;
+      let formatted_answer = format_number_for_screen(answer);
+      state.current_display = formatted_answer;
+      ```
+  - Keep every function short (under 35 lines). Split `view.rs` into `display.rs`
+    and `keypad.rs` if the UI builder file grows past ~250 lines.
+    (Two current handlers exceed this guideline: `handle_operator_press()` and
+    `handle_equals_press()` in `service.rs`.)
+
+[Rule 5] Beginner-Safe Rust Types & `SharedString` Discipline in UI
+  - NEVER use explicit lifetimes (`<'a>`) in structs or function signatures;
+    prefer owned `String` and `Vec<T>` types for stored data so beginners do not
+    fight the borrow checker.
+  - NEVER use `unsafe` blocks, custom `macro_rules!`, or complex trait objects
+    (`Box<dyn Fn>` / `Box<dyn Trait>`). Use plain `enum` and `struct` types.
+  - GPUI State & String Rule:
+    * NEVER call `.clone()` on the entire `CalculatorState` struct or the full
+      `Vec<HistoryEntry>` just to render a frame.
+    * Because GPUI text elements require `IntoElement` (`SharedString`), converting
+      individual text fields into `SharedString` inside `render()` IS allowed
+      and recommended (it uses a lightweight `Arc<str>` and prevents borrow-checker
+      errors):
+      ```rust
+      // Safe & clean: convert only the string needed for the screen
+      let display_text = SharedString::from(self.state.current_display.clone());
+      ```
+
+[Rule 6] Strict Unidirectional Layer Flow
+  - main.rs       -> initializes `gpui_platform::application()`, keybindings, and opens `Window`.
+  - view.rs       -> renders UI and handles GPUI events ONLY; calls `service.rs`.
+  - service.rs    -> executes math & validation rules ONLY; calls `repository.rs`.
+  - repository.rs -> mutates `CalculatorState` & `Vec<HistoryEntry>` ONLY.
+  - NEVER put arithmetic formulas (`+`, `-`, `*`, `/`) inside `.on_click()` closures.
+
+[Rule 7] GPUI 5-Link Keyboard Focus Chain (Mandatory for Keyboard Input)
+  - In GPUI, keyboard shortcuts will silently do nothing unless ALL 5 links are
+    connected in order:
+    1. Store `focus_handle: FocusHandle` created via `cx.focus_handle()` inside `CalculatorView`.
+    2. Implement `impl Focusable for CalculatorView`; in GPUI 0.3 its method is
+       `fn focus_handle(&self, cx: &App) -> FocusHandle` and returns a clone of the
+       stored handle (not a reference).
+    3. Attach `.track_focus(&self.focus_handle)` to the root `div()` in `render()`.
+    4. Attach `.on_action(cx.listener(...))` handlers to the root `div()`.
+    5. Focus the view when opening the window
+       (`window.focus(&view.read(cx).grab_focus_handle(), cx)`)
+       so the user can type numbers immediately upon launch without clicking first.
+
+[Rule 8] Safe Error Handling & Floating-Point Discipline
+  - NEVER use `.unwrap()` or `.expect()` when parsing strings to `f64` or
+    handling user actions (use `.parse::<f64>().unwrap_or(0.0)` or `match`).
+  - Dividing by zero must NEVER panic; it must set `state.error_message` to
+    `"Cannot divide by zero"` and reset gracefully on the next digit press.
+
+
+7. STEP-BY-STEP EXECUTION PLANNING (ROADMAP)
+--------------------------------------------------------------------------------
+[PHASE 1] GPUI 0.3+ Window Initialization & Theme Setup
+  [x] Initialize Cargo project with `gpui` and `gpui_platform` in `Cargo.toml`.
+  [x] Create `src/common/theme.rs` with background, button, accent, and text colors.
+  [x] Implement a minimal, verified compiling `src/gpui_app/window.rs` and
+      `src/main.rs` using `gpui_platform::application()` to open a fixed-size
+      window (`340 × 540` px) with a placeholder `div()`.
+  [x] Run `cargo run` to confirm the GPUI window compiles and opens before adding features.
+
+[PHASE 2] Pure Rust Core Engine & Unit Tests (No UI Yet)
+  [x] Implement `src/common/error.rs` (`CalcError`) and `src/features/calculator/model.rs`.
+  [x] Implement `src/features/calculator/repository.rs` for in-memory history list.
+  [x] Implement `src/features/calculator/service.rs` for all arithmetic operations,
+      decimal rules, consecutive operators, backspace, and division-by-zero handling.
+  [x] Write comprehensive unit tests in `service.rs` and verify with `cargo test`.
+
+[PHASE 3] Calculator UI Layout & Mouse Interaction
+  [x] Build `render_display()` in `src/features/calculator/view.rs` converting
+      `expression_preview` and `current_display` via `SharedString::from(...)`.
+  [x] Build `render_keypad()` and `render_button()` (4×5 grid) using GPUI flexbox
+      (`flex()`, `flex_col()`, `flex_1()`) with `.hover()` and `.active()` feedback.
+  [x] Connect every button's `.on_click(cx.listener(...))` to `service::handle_input`
+      followed by `cx.notify()`. (Split into `display.rs`/`keypad.rs` if >250 lines).
+
+[PHASE 4] Keyboard Shortcuts (5-Link Focus Chain), Clipboard & Final Polish
+  [x] Implement `src/gpui_app/actions.rs` using `actions!` and `cx.bind_keys(...)`
+      for digits, operators, `Enter`, `Backspace`, `Escape`, and `Ctrl/Cmd+C`.
+  [x] Implement `impl Focusable for CalculatorView`, attach `.track_focus(...)`
+      and `.on_action(...)`, and call `window.focus(...)` on startup.
+  [x] Add an optional collapsible history drawer reading `&[HistoryEntry]`.
+  [x] Run `cargo test` and `cargo clippy` to confirm zero warnings and verify
+      every file follows the layman/junior-friendly readability rules.
+================================================================================
