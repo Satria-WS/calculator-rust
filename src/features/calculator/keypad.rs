@@ -15,6 +15,53 @@ use crate::features::calculator::model::{CalcInput, Operator};
 
 use super::view::CalculatorView;
 
+// The keypad layout, row by row from top to bottom. Each button is a tuple of
+// its label, background color, and the input it sends to the math engine.
+const KEYPAD_ROWS: [[(&str, u32, CalcInput); 4]; 5] = [
+    [
+        ("C", COLOR_ACTION_BTN, CalcInput::ClearAll),
+        ("CE", COLOR_ACTION_BTN, CalcInput::ClearEntry),
+        ("%", COLOR_ACTION_BTN, CalcInput::Percent),
+        (
+            "\u{00F7}",
+            COLOR_OPERATOR_BTN,
+            CalcInput::Op(Operator::Divide),
+        ),
+    ],
+    [
+        ("7", COLOR_NUMBER_BTN, CalcInput::Digit('7')),
+        ("8", COLOR_NUMBER_BTN, CalcInput::Digit('8')),
+        ("9", COLOR_NUMBER_BTN, CalcInput::Digit('9')),
+        (
+            "\u{00D7}",
+            COLOR_OPERATOR_BTN,
+            CalcInput::Op(Operator::Multiply),
+        ),
+    ],
+    [
+        ("4", COLOR_NUMBER_BTN, CalcInput::Digit('4')),
+        ("5", COLOR_NUMBER_BTN, CalcInput::Digit('5')),
+        ("6", COLOR_NUMBER_BTN, CalcInput::Digit('6')),
+        (
+            "\u{2212}",
+            COLOR_OPERATOR_BTN,
+            CalcInput::Op(Operator::Subtract),
+        ),
+    ],
+    [
+        ("1", COLOR_NUMBER_BTN, CalcInput::Digit('1')),
+        ("2", COLOR_NUMBER_BTN, CalcInput::Digit('2')),
+        ("3", COLOR_NUMBER_BTN, CalcInput::Digit('3')),
+        ("+", COLOR_OPERATOR_BTN, CalcInput::Op(Operator::Add)),
+    ],
+    [
+        ("+/-", COLOR_ACTION_BTN, CalcInput::ToggleSign),
+        ("0", COLOR_NUMBER_BTN, CalcInput::Digit('0')),
+        (".", COLOR_NUMBER_BTN, CalcInput::Decimal),
+        ("=", COLOR_OPERATOR_BTN, CalcInput::Equals),
+    ],
+];
+
 impl CalculatorView {
     // One keypad button. Takes its label, background color, and the input it
     // will send to the math engine when clicked. Hover and active feedback
@@ -46,62 +93,27 @@ impl CalculatorView {
             .child(SharedString::from(label))
     }
 
+    // Builds one row of the keypad from a list of button tuples
+    // (label, background color, input).
+    fn render_keypad_row(
+        &self,
+        buttons: Vec<(&'static str, u32, CalcInput)>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let mut row = div().flex().gap_2();
+        for (label, bg_color, input) in buttons {
+            row = row.child(self.render_button(label, bg_color, input, cx));
+        }
+        row
+    }
+
     // The 4 columns × 5 rows keypad, built row by row with GPUI flexbox.
     pub(super) fn render_keypad(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        // Row 1: clear, clear entry, percent, divide.
-        let row_one = div()
-            .flex()
-            .gap_2()
-            .child(self.render_button("C", COLOR_ACTION_BTN, CalcInput::ClearAll, cx))
-            .child(self.render_button("CE", COLOR_ACTION_BTN, CalcInput::ClearEntry, cx))
-            .child(self.render_button("%", COLOR_ACTION_BTN, CalcInput::Percent, cx))
-            .child(self.render_button("\u{00F7}", COLOR_OPERATOR_BTN, CalcInput::Op(Operator::Divide), cx));
-
-        // Row 2: 7, 8, 9, multiply.
-        let row_two = div()
-            .flex()
-            .gap_2()
-            .child(self.render_button("7", COLOR_NUMBER_BTN, CalcInput::Digit('7'), cx))
-            .child(self.render_button("8", COLOR_NUMBER_BTN, CalcInput::Digit('8'), cx))
-            .child(self.render_button("9", COLOR_NUMBER_BTN, CalcInput::Digit('9'), cx))
-            .child(self.render_button("\u{00D7}", COLOR_OPERATOR_BTN, CalcInput::Op(Operator::Multiply), cx));
-
-        // Row 3: 4, 5, 6, minus.
-        let row_three = div()
-            .flex()
-            .gap_2()
-            .child(self.render_button("4", COLOR_NUMBER_BTN, CalcInput::Digit('4'), cx))
-            .child(self.render_button("5", COLOR_NUMBER_BTN, CalcInput::Digit('5'), cx))
-            .child(self.render_button("6", COLOR_NUMBER_BTN, CalcInput::Digit('6'), cx))
-            .child(self.render_button("\u{2212}", COLOR_OPERATOR_BTN, CalcInput::Op(Operator::Subtract), cx));
-
-        // Row 4: 1, 2, 3, plus.
-        let row_four = div()
-            .flex()
-            .gap_2()
-            .child(self.render_button("1", COLOR_NUMBER_BTN, CalcInput::Digit('1'), cx))
-            .child(self.render_button("2", COLOR_NUMBER_BTN, CalcInput::Digit('2'), cx))
-            .child(self.render_button("3", COLOR_NUMBER_BTN, CalcInput::Digit('3'), cx))
-            .child(self.render_button("+", COLOR_OPERATOR_BTN, CalcInput::Op(Operator::Add), cx));
-
-        // Row 5: sign flip, 0, decimal point, equals.
-        let row_five = div()
-            .flex()
-            .gap_2()
-            .child(self.render_button("+/-", COLOR_ACTION_BTN, CalcInput::ToggleSign, cx))
-            .child(self.render_button("0", COLOR_NUMBER_BTN, CalcInput::Digit('0'), cx))
-            .child(self.render_button(".", COLOR_NUMBER_BTN, CalcInput::Decimal, cx))
-            .child(self.render_button("=", COLOR_OPERATOR_BTN, CalcInput::Equals, cx));
-
         // Stack the five rows into the full keypad column.
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(row_one)
-            .child(row_two)
-            .child(row_three)
-            .child(row_four)
-            .child(row_five)
+        let mut keypad = div().flex().flex_col().gap_2();
+        for row in KEYPAD_ROWS {
+            keypad = keypad.child(self.render_keypad_row(row.to_vec(), cx));
+        }
+        keypad
     }
 }

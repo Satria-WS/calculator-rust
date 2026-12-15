@@ -132,8 +132,8 @@ from UI to math engine without getting lost.
     - Click / Keys '=', 'Enter'         -> CalcInput::Equals
     - Click / Key 'Backspace'           -> CalcInput::Backspace
     - Click / Key 'Escape' ('C')        -> CalcInput::ClearAll
-    - Click 'CE'                        -> CalcInput::ClearEntry
-    - Click '+/-'                       -> CalcInput::ToggleSign
+    - Click 'CE' / Key 'Delete'        -> CalcInput::ClearEntry
+    - Click '+/-' / Key 'F9'            -> CalcInput::ToggleSign
     - Click '%'                         -> CalcInput::Percent
     - Shortcut 'Ctrl+C' / 'Cmd+C'       -> Copies active display string to clipboard
 
@@ -146,13 +146,15 @@ from UI to math engine without getting lost.
     - Renders a 2-part vertical flexbox layout split into small helper methods
       (in practice `display.rs` and `keypad.rs`):
       1. `render_display()`: shows `expression_preview` (small muted text) +
-         `current_display` (large right-aligned text) + optional history toggle.
+         `current_display` (large right-aligned text), or the error message in red.
       2. `render_keypad(cx)`: renders a 4 columns × 5 rows grid using `render_button()`:
          Row 1: [ C ]  [ CE ] [ % ]  [ ÷ ]
          Row 2: [ 7 ]  [ 8 ]  [ 9 ]  [ × ]
          Row 3: [ 4 ]  [ 5 ]  [ 6 ]  [ − ]
          Row 4: [ 1 ]  [ 2 ]  [ 3 ]  [ + ]
          Row 5: [ +/- ][ 0 ]  [ . ]  [ = ]
+    - The history toggle and drawer are rendered by the root layout in `view.rs`
+      (`render_history_toggle()` / `render_history_drawer()`), not by `render_display()`.
     - On button click or action dispatch: calls `service::handle_input(&mut self.state, input)`
       and immediately calls `cx.notify()` to trigger a GPU frame redraw.
 
@@ -162,10 +164,12 @@ from UI to math engine without getting lost.
     - Focuses strictly on calculation rules:
       * Prevent multiple decimal points in one number (e.g., "1.2.3" blocked).
       * Prevent leading multiple zeros (e.g., "000" stays "0").
-      * Limit max input length to 15 characters on digit entry (`MAX_DISPLAY_LENGTH`)
-        to prevent UI text overflow (the decimal and `+/-` keys do not check it).
+      * Limit max input length to 15 characters on digit, decimal, and sign input
+        (`MAX_DISPLAY_LENGTH`) to prevent UI text overflow; formatted results are also
+        kept to 15 characters or fewer (fixed-decimal shortening, then scientific form).
       * Replace `selected_operator` if user presses two operators consecutively.
       * Return `CalcError::DivisionByZero` when dividing by `0.0`.
+      * Non-finite calculation results (overflow) become `CalcError::NumberTooLong`.
       * Format floats cleanly (strip trailing `.0`, e.g., `4.0` -> `"4"`).
     - Delegates saving completed equations (`a op b = res`) to `repository.rs`.
 
@@ -220,8 +224,6 @@ from UI to math engine without getting lost.
       ```
   - Keep every function short (under 35 lines). Split `view.rs` into `display.rs`
     and `keypad.rs` if the UI builder file grows past ~250 lines.
-    (Two current handlers exceed this guideline: `handle_operator_press()` and
-    `handle_equals_press()` in `service.rs`.)
 
 [Rule 5] Beginner-Safe Rust Types & `SharedString` Discipline in UI
   - NEVER use explicit lifetimes (`<'a>`) in structs or function signatures;

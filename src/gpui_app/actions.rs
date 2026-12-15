@@ -11,27 +11,9 @@ use gpui::{App, KeyBinding};
 gpui::actions!(
     calculator,
     [
-        Digit0,
-        Digit1,
-        Digit2,
-        Digit3,
-        Digit4,
-        Digit5,
-        Digit6,
-        Digit7,
-        Digit8,
-        Digit9,
-        Decimal,
-        Add,
-        Subtract,
-        Multiply,
-        Divide,
-        Equals,
-        Backspace,
-        ClearAll,
-        ToggleSign,
-        Percent,
-        CopyResult
+        Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Decimal,
+        Add, Subtract, Multiply, Divide, Equals, Backspace, ClearAll, ClearEntry, ToggleSign,
+        Percent, CopyResult
     ]
 );
 
@@ -64,7 +46,9 @@ pub fn register_keybindings(cx: &mut App) {
         KeyBinding::new("=", Equals, None),
         // Editing keys.
         KeyBinding::new("backspace", Backspace, None),
+        KeyBinding::new("delete", ClearEntry, None),
         KeyBinding::new("escape", ClearAll, None),
+        KeyBinding::new("f9", ToggleSign, None),
         KeyBinding::new("%", Percent, None),
         // Copy the current number to the clipboard (Ctrl+C or Cmd+C).
         KeyBinding::new("ctrl-c", CopyResult, None),

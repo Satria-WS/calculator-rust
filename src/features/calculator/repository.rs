@@ -64,11 +64,7 @@ mod tests {
     fn history_is_capped_at_twenty() {
         let mut state = CalculatorState::default();
         for number in 1..=25 {
-            add_history_entry(
-                &mut state,
-                format!("{} + 0", number),
-                format!("{}", number),
-            );
+            add_history_entry(&mut state, format!("{} + 0", number), format!("{}", number));
         }
 
         assert_eq!(state.history.len(), 20);

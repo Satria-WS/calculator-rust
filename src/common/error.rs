@@ -8,9 +8,7 @@
 pub enum CalcError {
     // The user tried to divide by zero, like 8 ÷ 0.
     DivisionByZero,
-    // The number being typed got too long to show on screen.
-    // (Kept as a reserved label per the spec; nothing raises it yet.)
-    #[allow(dead_code)]
+    // A calculation result overflowed, so the number got too big to represent.
     NumberTooLong,
     // Something the user typed could not be read as a number.
     // (Kept as a reserved label per the spec; nothing raises it yet.)

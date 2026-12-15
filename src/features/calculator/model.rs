@@ -31,21 +31,21 @@ impl Operator {
 // what each one means.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CalcInput {
-    Digit(char),    // a number key, '0' through '9'
-    Decimal,        // the '.' key
-    Op(Operator),   // +, -, *, or /
-    Equals,         // '=' or Enter
-    ClearAll,       // 'C' / Escape — wipe everything (history stays)
-    ClearEntry,     // 'CE' — wipe only the current number
-    Backspace,      // delete the rightmost digit
-    ToggleSign,     // '+/-' — flip positive/negative
-    Percent,        // '%' — divide the current number by 100
+    Digit(char),  // a number key, '0' through '9'
+    Decimal,      // the '.' key
+    Op(Operator), // +, -, *, or /
+    Equals,       // '=' or Enter
+    ClearAll,     // 'C' / Escape — wipe everything (history stays)
+    ClearEntry,   // 'CE' — wipe only the current number
+    Backspace,    // delete the rightmost digit
+    ToggleSign,   // '+/-' — flip positive/negative
+    Percent,      // '%' — divide the current number by 100
 }
 
 // One finished calculation we remember, shown later in the history drawer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HistoryEntry {
-    pub id: u64,           // a simple counting number that identifies this entry
+    pub id: u64,            // a simple counting number that identifies this entry
     pub expression: String, // what was calculated, e.g. "45 × 2"
     pub result: String,     // the answer as text, e.g. "90"
 }

@@ -3,10 +3,11 @@
 // When an error is showing, the error text appears in red instead. It lives
 // in its own file because view.rs grew past 250 lines.
 
-use gpui::{IntoElement, SharedString, Styled, ParentElement, div, rgb};
+use gpui::{IntoElement, ParentElement, SharedString, Styled, div, rgb};
 
 use crate::common::theme::{COLOR_DISPLAY_BG, COLOR_ERROR, COLOR_TEXT_MUTED, COLOR_TEXT_PRIMARY};
 
+use super::service;
 use super::view::CalculatorView;
 
 impl CalculatorView {
@@ -14,15 +15,10 @@ impl CalculatorView {
     // number. If an error is showing, the error text appears in red instead.
     pub(super) fn render_display(&self) -> impl IntoElement {
         // Turn just the two text fields into lightweight shared strings —
-        // never clone the whole state.
+        // never clone the whole state. The service decides whether the big
+        // line shows the current number or the error message.
         let preview_text = SharedString::from(self.state.expression_preview.clone());
-        let display_text = SharedString::from(self.state.current_display.clone());
-
-        // When there's an error, show that message in red on the big line.
-        let bottom_line: SharedString = match &self.state.error_message {
-            Some(message) => SharedString::from(message.clone()),
-            None => display_text.clone(),
-        };
+        let display_text = SharedString::from(service::visible_display_text(&self.state));
 
         div()
             .flex()
@@ -51,7 +47,7 @@ impl CalculatorView {
                     } else {
                         rgb(COLOR_TEXT_PRIMARY)
                     })
-                    .child(bottom_line),
+                    .child(display_text),
             )
     }
 }

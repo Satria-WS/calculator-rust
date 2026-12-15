@@ -53,7 +53,7 @@
   * `NumberTooLong`
   * `InvalidNumber`
   * Implement a helper method `pub fn to_user_message(&self) -> String` returning plain English messages (e.g., `"Cannot divide by zero"`).
-* **Constraints:** Zero `gpui` imports. No `.unwrap()`. `NumberTooLong` and `InvalidNumber` are reserved labels that nothing constructs yet, so they carry `#[allow(dead_code)]`.
+* **Constraints:** Zero `gpui` imports. No `.unwrap()`. `NumberTooLong` is raised when a calculation overflows; only `InvalidNumber` is a reserved label marked `#[allow(dead_code)]`.
 * **Verify:** Run `cargo check`.
 
 ### [Task 2.2] Create Core Domain Models (`Operator`, `CalcInput`, `HistoryEntry`, `CalculatorState`)
@@ -107,7 +107,7 @@
   2. Write `fn handle_operator_press(state: &mut CalculatorState, next_operator: Operator)` — if the user presses two operators in a row (`start_fresh_number == true`), simply updates `selected_operator` without recalculating. Otherwise evaluates pending operation or stores `first_number`.
   3. Write `fn handle_equals_press(state: &mut CalculatorState)` — computes the answer, updates `current_display` and `expression_preview`, and saves the equation via `repository::add_history_entry(...)`. On `CalcError`, sets `state.error_message`.
   4. Write the single public entry point: `pub fn handle_input(state: &mut CalculatorState, input: CalcInput)`.
-* **Constraints:** Keep every function under 35 lines with plain comments explaining each step. (`handle_operator_press()` and `handle_equals_press()` ended up slightly longer than that guideline.)
+* **Constraints:** Keep every function under 35 lines with plain comments explaining each step.
 * **Verify:** Run `cargo check`.
 
 ### [Task 3.4] Write Pure Rust Unit Tests for All Math & Edge Cases
@@ -156,7 +156,7 @@
      * Row 4: `1`, `2`, `3`, `+`
      * Row 5: `+/-`, `0`, `.`, `=`
   3. Update `src/gpui_app/window.rs` to mount `cx.new(CalculatorView::new)` as the root view.
-* **Constraints:** Split `render_display` / `render_keypad` into separate files (`display.rs`, `keypad.rs`) if `view.rs` exceeds ~250 lines. (In the finished code this split was applied: the helpers live in `display.rs` and `keypad.rs`, and `view.rs` stays at 180 lines.)
+* **Constraints:** Split `render_display` / `render_keypad` into separate files (`display.rs`, `keypad.rs`) if `view.rs` exceeds ~250 lines. (In the finished code this split was applied: the helpers live in `display.rs` and `keypad.rs`, and `view.rs` stays under the ~250-line limit.)
 * **Verify:** Run `cargo run` and test clicking every button with the mouse.
 
 ---
@@ -167,17 +167,17 @@
 ### [Task 5.1] Define GPUI Keyboard Actions & Keybindings
 * **Target File:** `src/gpui_app/actions.rs` (export in `src/gpui_app/mod.rs`)
 * **Action:**
-  1. Declare unit actions using `gpui::actions!(calculator, [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Decimal, Add, Subtract, Multiply, Divide, Equals, Backspace, ClearAll, ToggleSign, Percent, CopyResult]);`.
-  2. Write `pub fn register_keybindings(cx: &mut App)` binding keys (`"0"`..`"9"`, `"."`, `"+"`, `"-"`, `"*"`, `"/"`, `"enter"`, `"="`, `"backspace"`, `"escape"`, `"%"`, `"ctrl-c"`, `"cmd-c"`) to those actions.
+  1. Declare unit actions using `gpui::actions!(calculator, [Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Decimal, Add, Subtract, Multiply, Divide, Equals, Backspace, ClearAll, ClearEntry, ToggleSign, Percent, CopyResult]);`.
+  2. Write `pub fn register_keybindings(cx: &mut App)` binding keys (`"0"`..`"9"`, `"."`, `"+"`, `"-"`, `"*"`, `"/"`, `"enter"`, `"="`, `"backspace"`, `"delete"`, `"escape"`, `"f9"`, `"%"`, `"ctrl-c"`, `"cmd-c"`) to those actions.
   3. Call `register_keybindings(cx)` inside `src/main.rs` before opening the window.
-* **Note:** `ToggleSign` stays declared but unbound and has no `.on_action` listener, so `+/-` is mouse-only (this matches the current implementation).
+* **Note:** `ToggleSign` is bound to `f9` and `ClearEntry` is bound to `delete`, so every declared action has both a keybinding and an `.on_action` listener.
 * **Verify:** Run `cargo check`.
 
 ### [Task 5.2] Connect the 5-Link Keyboard Focus Chain & Clipboard Copy
 * **Target Files:** `src/features/calculator/view.rs`, `src/gpui_app/window.rs`
 * **Action:**
   1. Attach `.track_focus(&self.focus_handle)` to the root `div()` in `CalculatorView::render`.
-  2. Attach `.on_action(cx.listener(...))` handlers on the root `div()` mapping each action to `view.press_button(...)`, and `CopyResult` to `cx.write_to_clipboard(ClipboardItem::new_string(self.state.current_display.clone()))`.
+  2. Attach `.on_action(cx.listener(...))` handlers on the root `div()` mapping each action to `view.press_button(...)`, and `CopyResult` to `cx.write_to_clipboard(ClipboardItem::new_string(service::visible_display_text(&view.state)))` so the visible display text (including an error message) is copied.
   3. In `window.rs`, grab the handle with `view.read(cx).grab_focus_handle()` and call `window.focus(&focus_handle, cx)` immediately after creating `CalculatorView` so typing works on launch without clicking first.
 * **Verify:** Run `cargo run` and type `12 + 8` followed by `Enter` on your keyboard without touching the mouse.
 
@@ -190,5 +190,5 @@
      * Top-of-file `// WHAT THIS FILE DOES:` comment exists on every file.
      * Zero `gpui` imports inside `model.rs`, `service.rs`, `repository.rs`, or `error.rs`.
      * Zero `.unwrap()` calls on user input or parsing.
-     * Known loose ends that are acceptable: `ToggleSign` is declared but unwired (Task 5.1), and the 15-character display cap is only enforced on digit entry in `service.rs` (the decimal and `+/-` keys are not length-checked).
+     * All declared actions are both bound and wired; the 15-character display cap is enforced on digit, decimal, and sign input and formatted results stay within 15 characters; only `CalcError::InvalidNumber` remains a reserved unused label.
 * **Verify:** Run `cargo test` and `cargo clippy` and confirm zero errors and zero warnings.

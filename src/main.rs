@@ -1,7 +1,6 @@
 // WHAT THIS FILE DOES: Starts the whole calculator app. It creates the GPUI
-// application, registers anything the app needs (like keyboard shortcuts, later),
-// and opens the calculator window. That is all it does — every other job lives
-// in the modules below.
+// application, registers the keyboard shortcuts, and opens the calculator
+// window. That is all it does — every other job lives in the modules below.
 
 mod common;
 mod features;

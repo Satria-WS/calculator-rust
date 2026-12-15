@@ -1,0 +1,3 @@
+# Keep text files in LF line endings on every platform so `cargo fmt --check`
+# and diffs stay consistent.
+* text=auto eol=lf
